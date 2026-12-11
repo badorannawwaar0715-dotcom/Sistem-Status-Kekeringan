@@ -1,0 +1,14 @@
+aturan,maka,CF,sumber_CF,jumlah_terpicu
+R1,udara_kering,0.8,pakar,180
+R2,penyinaran_tinggi,0.8,pakar,181
+R3,suhu_panas,0.8,pakar,160
+R4,angin_kuat,0.7,pakar,186
+R5,langit_basah,0.8,pakar,113
+R6,evaporasi_tinggi,0.9,pakar,124
+R7,evaporasi_tinggi,0.7,pakar,57
+R8,Kering,0.073,data latih,149
+R9,Kering,0.089,data latih,57
+R10,Kering,0.095,data latih,103
+R11,Basah,0.09,data latih,113
+R12,Basah,0.042,data latih,61
+R13,Normal,0.099,data latih,239
