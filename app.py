@@ -20,8 +20,8 @@ st.set_page_config(page_title="Status Kekeringan Sultra", layout="wide")
 
 
 def cari(*nama):
-    """Cari file di folder output/ atau di samping app.py."""
-    for folder in (DIR / "output", DIR):
+    """Cari file di folder repositori."""
+    for folder in (DIR / "models", DIR / "data", DIR / "hasil", DIR):
         for n in nama:
             if (folder / n).exists():
                 return folder / n
@@ -38,7 +38,7 @@ def muat():
     }
     hilang = [k for k, v in berkas.items() if v is None]
     if hilang:
-        st.error(f"File belum ada untuk: {hilang}. Salin isi folder output/ notebook ke samping app.py.")
+        st.error(f"File belum ada untuk: {hilang}. Periksa folder models/ dan data/.")
         st.stop()
     model = {n: joblib.load(berkas[n]) for n in ("HistGB", "Perceptron")}
     return model, joblib.load(berkas["pakar"]), pd.read_csv(berkas["latih"])
@@ -123,12 +123,68 @@ def prediksi(obs):
     return status, tabel_prob, rinci, pd.DataFrame(aktif, columns=["aturan", "jika", "maka", "CF"])
 
 
+# ---------------- Data asli untuk isi otomatis ----------------
+@st.cache_data
+def muat_asli():
+    """Data asli 24 bulan per stasiun, lengkap dengan RR_lag1 dan label SPI-1 (kalibrasi dari data sintetis)."""
+    from scipy import stats
+    berkas = cari("data_bersih.csv")
+    if berkas is None:
+        return {}
+    d = pd.read_csv(berkas).sort_values(["stasiun", "tahun", "bulan"])
+    d["RR_lag1"] = d.groupby("stasiun").RR.shift(1)
+    d = d.dropna(subset=["RR_lag1"])                       # bulan pertama tiap stasiun tidak punya bulan lalu
+    par = {}
+    for (stn, b), g in latih.groupby(["stasiun", "bulan"]):
+        pos = g.RR[g.RR > 0]
+        a, _, sk = stats.gamma.fit(pos, floc=0)
+        par[stn, b] = ((g.RR == 0).mean(), a, sk)
+    hasil = {}
+    for _, r in d.iterrows():
+        p0, a, sk = par[int(r.stasiun), int(r.bulan)]
+        h = p0 + (1 - p0) * stats.gamma.cdf(r.RR, a, scale=sk)
+        spi = float(stats.norm.ppf(min(max(h, 0.001), 0.999)))
+        r = r.copy()
+        r["SPI1"] = round(spi, 2)
+        r["kelas"] = "Kering" if spi <= -1 else "Basah" if spi >= 1 else "Normal"
+        hasil[f"{int(r.stasiun)} | {int(r.tahun)}-{int(r.bulan):02d} ({r.bagian})"] = r
+    return hasil
+
+
+ASLI = muat_asli()
+MANUAL = "(isi manual)"
+
+
+def isi_dari_data():
+    """Dipanggil saat pilihan data asli diganti: semua isian di sidebar mengikuti data itu."""
+    pil = st.session_state.get("contoh", MANUAL)
+    if pil == MANUAL:
+        return
+    r = ASLI[pil]
+    st.session_state["stasiun"], st.session_state["bulan"] = int(r.stasiun), int(r.bulan)
+    nilai = {f: round(float(r[f]), 2) for f in FITUR_INPUT}
+    luar = [f for f in FITUR_INPUT if not latih[f].min() <= nilai[f] <= latih[f].max()]
+    if luar:                                              # slider tidak bisa menampung nilai di luar rentang
+        st.session_state["bebas"] = True
+    awalan = "n_" if st.session_state.get("bebas") else "s_"
+    for f in FITUR_INPUT:
+        st.session_state[awalan + f] = nilai[f]
+
+
 # ---------------- Sidebar: masukan ----------------
 st.sidebar.header("Data cuaca bulanan")
-stasiun = st.sidebar.selectbox("Stasiun", sorted(int(s) for s in AMBANG), index=1)
-bulan = st.sidebar.selectbox("Bulan", range(1, 13), index=8)
-bebas = st.sidebar.checkbox("Izinkan nilai di luar rentang data latih",
+if ASLI:
+    st.sidebar.selectbox("Isi otomatis dari data asli", [MANUAL] + list(ASLI), key="contoh",
+                         on_change=isi_dari_data,
+                         help="Memilih salah satu mengisi stasiun, bulan, dan semua angka cuaca di bawah. "
+                              "'Curah hujan bulan lalu' diambil dari bulan sebelum bulan yang dipilih. "
+                              "Angka tetap bisa Anda ubah.")
+stasiun = st.sidebar.selectbox("Stasiun", sorted(int(s) for s in AMBANG), index=1, key="stasiun")
+bulan = st.sidebar.selectbox("Bulan", range(1, 13), index=8, key="bulan")
+bebas = st.sidebar.checkbox("Izinkan nilai di luar rentang data latih", key="bebas",
                             help="Slider diganti kotak angka. Hasil di luar rentang kurang dapat dipercaya.")
+st.sidebar.caption("Mengganti stasiun atau bulan **tidak** mengubah angka cuaca. "
+                   "Untuk mengisi dari data asli, pakai pilihan di atas.")
 
 obs = {"stasiun": stasiun, "bulan": bulan}
 for f in FITUR_INPUT:
@@ -145,6 +201,13 @@ tombol = st.sidebar.button("Prediksi", type="primary")
 # ---------------- Halaman utama ----------------
 st.title("Status Kekeringan Bulanan, Sulawesi Tenggara")
 st.caption("Proksi berbasis SPI-1 (curah hujan). Model dilatih pada data sintetis; bukan peringatan resmi.")
+
+pil = st.session_state.get("contoh", MANUAL)
+if pil != MANUAL and pil in ASLI:
+    r = ASLI[pil]
+    st.info(f"**Data asli terpilih: {pil}.** Curah hujan bulan itu {r.RR:.1f} mm "
+            f"(bulan lalu {r.RR_lag1:.1f} mm), SPI-1 = {r.SPI1:+.2f}, status sebenarnya: **{r.kelas}**. "
+            "Curah hujan bulan itu tidak dipakai model; label ini hanya pembanding.")
 
 if tombol:
     salah = []
