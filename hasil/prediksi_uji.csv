@@ -1,9 +1,9 @@
 stasiun,tahun,bulan,SPI1,kelas,Baseline (kelas terbanyak),HistGB,Perceptron,HistGB CF tanpa aturan,HistGB + aturan CF
-97144,2026,6,-0.81,Normal,Normal,Normal,Normal,Normal,Normal
-97144,2026,7,-1.41,Kering,Normal,Normal,Normal,Normal,Normal
+97144,2026,6,-0.81,Normal,Normal,Normal,Normal,Kering,Kering
+97144,2026,7,-1.41,Kering,Normal,Normal,Normal,Normal,Kering
 97144,2026,8,-3.09,Kering,Normal,Normal,Normal,Normal,Normal
 97144,2026,9,-3.09,Kering,Normal,Normal,Normal,Normal,Normal
-97144,2026,10,-3.09,Kering,Normal,Normal,Normal,Kering,Kering
+97144,2026,10,-3.09,Kering,Normal,Kering,Normal,Kering,Kering
 97144,2026,11,-2.638,Kering,Normal,Kering,Normal,Kering,Kering
 97150,2026,6,-1.167,Kering,Normal,Normal,Normal,Normal,Normal
 97150,2026,7,-3.09,Kering,Normal,Basah,Normal,Basah,Basah
